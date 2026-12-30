@@ -44,6 +44,7 @@ import ru.gigapisar.R
 import ru.gigapisar.brain.Brain
 import ru.gigapisar.settings.AppLanguage
 import ru.gigapisar.settings.InsertionMode
+import ru.gigapisar.overlay.FabPreview
 import ru.gigapisar.settings.SettingsRepository
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,7 +52,7 @@ import kotlinx.coroutines.launch
 import ru.gigapisar.update.Updates
 
 private const val SITE_URL = "https://gigapisar.github.io"
-private const val SOURCE_URL = "https://github.com/moznoazachem/giga-pisar-android"
+private const val SOURCE_URL = "https://github.com/pvp241189/giga-pisar-android-Pfork"
 private const val DOWNLOAD_URL = "https://github.com/moznoazachem/giga-pisar-android/releases/latest"
 
 /** The settings as one list in the style of the system Settings app. */
@@ -71,6 +72,16 @@ internal fun SettingsList(
     fabScale: Float = 1f,
     fabOpacity: Float = SettingsRepository.FAB_OPACITY_DEFAULT,
     fabGestures: Boolean = true,
+    fabEdgeHandle: Boolean = false,
+    stripLocked: Boolean = false,
+    stripWidth: Float = SettingsRepository.STRIP_WIDTH_DEFAULT,
+    stripLength: Float = SettingsRepository.STRIP_LENGTH_DEFAULT,
+    stripPosition: Float = SettingsRepository.STRIP_POSITION_DEFAULT,
+    stripOpacity: Float = SettingsRepository.STRIP_OPACITY_DEFAULT,
+    stripRight: Boolean = true,
+    pauseMedia: Boolean = true,
+    speechEngine: ru.gigapisar.settings.SpeechEngineKind = ru.gigapisar.settings.SpeechEngineKind.GIGAAM,
+    tinyAsrInstalled: Boolean = false,
     hiddenAppNames: List<String> = emptyList(),
     microphoneGranted: Boolean,
     accessibilityEnabled: Boolean,
@@ -85,6 +96,16 @@ internal fun SettingsList(
     onFabScale: (Float) -> Unit = {},
     onFabOpacity: (Float) -> Unit = {},
     onFabGestures: (Boolean) -> Unit = {},
+    onFabEdgeHandle: (Boolean) -> Unit = {},
+    onStripLocked: (Boolean) -> Unit = {},
+    onStripWidth: (Float) -> Unit = {},
+    onStripLength: (Float) -> Unit = {},
+    onStripPosition: (Float) -> Unit = {},
+    onStripOpacity: (Float) -> Unit = {},
+    onStripRight: (Boolean) -> Unit = {},
+    onPauseMedia: (Boolean) -> Unit = {},
+    onSpeechEngine: (ru.gigapisar.settings.SpeechEngineKind) -> Unit = {},
+    onDownloadTinyAsr: () -> Unit = {},
     onOpenHiddenApps: () -> Unit = {},
     onRequestMicrophone: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
@@ -195,11 +216,66 @@ internal fun SettingsList(
                     Spacer(modifier = Modifier.height(8.dp))
                     Group {
                         switch(R.string.fab_gestures, R.string.fab_gestures_hint, fabGestures, onFabGestures)
+                        switch(R.string.fab_edge_handle, R.string.fab_edge_handle_hint, fabEdgeHandle, onFabEdgeHandle)
+                        if (fabEdgeHandle) {
+                            switch(R.string.strip_lock, R.string.strip_lock_hint, stripLocked, onStripLocked)
+                            radio(R.string.strip_side_right, R.string.strip_side, stripRight) { onStripRight(true) }
+                            radio(R.string.strip_side_left, R.string.strip_side, !stripRight) { onStripRight(false) }
+                        }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Group {
                         row { FabSizeRow(scale = fabScale, onScale = onFabScale) }
                         row { FabOpacityRow(opacity = fabOpacity, onOpacity = onFabOpacity) }
+                    }
+                    if (fabEdgeHandle) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Group {
+                            row {
+                                StripSliderRow(
+                                    title = R.string.strip_width,
+                                    low = R.string.fab_size_smaller,
+                                    high = R.string.fab_size_bigger,
+                                    current = stripWidth,
+                                    range = SettingsRepository.STRIP_WIDTH_MIN..SettingsRepository.STRIP_WIDTH_MAX,
+                                    preview = FabPreview.stripWidth,
+                                    onSet = onStripWidth,
+                                )
+                            }
+                            row {
+                                StripSliderRow(
+                                    title = R.string.strip_length,
+                                    low = R.string.fab_size_smaller,
+                                    high = R.string.fab_size_bigger,
+                                    current = stripLength,
+                                    range = SettingsRepository.STRIP_LENGTH_MIN..SettingsRepository.STRIP_LENGTH_MAX,
+                                    preview = FabPreview.stripLength,
+                                    onSet = onStripLength,
+                                )
+                            }
+                            row {
+                                StripSliderRow(
+                                    title = R.string.strip_position,
+                                    low = R.string.strip_position_high,
+                                    high = R.string.strip_position_low,
+                                    current = stripPosition,
+                                    range = 0.08f..0.92f,
+                                    preview = FabPreview.stripPosition,
+                                    onSet = onStripPosition,
+                                )
+                            }
+                            row {
+                                StripSliderRow(
+                                    title = R.string.strip_opacity,
+                                    low = R.string.fab_opacity_clear_btn,
+                                    high = R.string.fab_opacity_solid,
+                                    current = stripOpacity,
+                                    range = SettingsRepository.STRIP_OPACITY_MIN..1f,
+                                    preview = FabPreview.stripOpacity,
+                                    onSet = onStripOpacity,
+                                )
+                            }
+                        }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Group { row { FabHiddenAppsRow(names = hiddenAppNames, onOpen = onOpenHiddenApps) } }
@@ -239,6 +315,7 @@ internal fun SettingsList(
 
             SettingsPage.TEXT -> {
                 Group {
+                    switch(R.string.pause_media, R.string.pause_media_hint, pauseMedia, onPauseMedia)
                     switch(R.string.simple_syntax, R.string.simple_syntax_hint, simpleSyntax, onSimpleSyntax)
                     switch(R.string.no_final_period, R.string.no_final_period_hint, noFinalPeriod, onNoFinalPeriod)
                     switch(R.string.drop_hesitations, R.string.drop_hesitations_hint, dropHesitations, onDropHesitations)
@@ -279,11 +356,24 @@ internal fun SettingsList(
                 }
                 SectionTitle(R.string.section_recognition)
                 Group {
+                    radio(R.string.speech_engine_gigaam, R.string.speech_engine_gigaam_hint, speechEngine == ru.gigapisar.settings.SpeechEngineKind.GIGAAM) {
+                        onSpeechEngine(ru.gigapisar.settings.SpeechEngineKind.GIGAAM)
+                    }
+                    radio(R.string.speech_engine_tinyasr, R.string.speech_engine_tinyasr_hint, speechEngine == ru.gigapisar.settings.SpeechEngineKind.TINYASR) {
+                        onSpeechEngine(ru.gigapisar.settings.SpeechEngineKind.TINYASR)
+                    }
                     row {
                         val newModel = remember { ru.gigapisar.model.ModelManager(context) }.isNewInstalled()
                         OneRow(
                             title = stringResource(if (newModel) R.string.model_name else R.string.model_name_old),
                             subtitle = stringResource(if (newModel) R.string.model_installed_hint else R.string.model_old_hint),
+                        )
+                    }
+                    row {
+                        OneRow(
+                            title = stringResource(if (tinyAsrInstalled) R.string.tinyasr_installed else R.string.tinyasr_download),
+                            subtitle = stringResource(R.string.tinyasr_download_hint),
+                            modifier = Modifier.clickable(enabled = !tinyAsrInstalled, onClick = onDownloadTinyAsr),
                         )
                     }
                 }

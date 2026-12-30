@@ -4,7 +4,11 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.graphics.PixelFormat
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.WindowManager
+import ru.gigapisar.settings.SettingsRepository
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class OverlayManager(
@@ -53,6 +57,10 @@ class OverlayManager(
         private const val HINT_DELAY_MS = RecordingButton.DRAG_WINDOW_MS
         private const val HINT_FADE_IN_MS = 220L
         private const val HINT_FADE_OUT_MS = 150L
+
+        private const val HANDLE_RIGHT_KEY = "handle_right"
+        private const val HANDLE_Y_KEY = "handle_y"
+        private const val HANDLE_DEFAULT_Y = SettingsRepository.STRIP_POSITION_DEFAULT
     }
 
     private val density =
@@ -87,6 +95,45 @@ class OverlayManager(
 
     private val button =
         RecordingButton(service)
+
+    private val handle = EdgeHandle(service)
+
+    private val handleParams =
+        WindowManager
+            .LayoutParams(
+                handle.windowWidthPx,
+                handle.windowHeightPx,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT,
+            ).apply { gravity = Gravity.TOP or Gravity.START }
+
+    var edgeHandle = false
+        set(value) {
+            if (field == value) return
+            field = value
+            hideChrome()
+            if (value) {
+                loadHandlePosition()
+                applyHandleMode()
+            } else {
+                removeWindow(handle)
+                if (attached && wanted) button.showAnimated()
+            }
+        }
+
+    var stripLocked = false
+
+    var stripRight = true
+    var stripY = HANDLE_DEFAULT_Y
+
+    private var wanted = false
+    private var buttonOut = false
+    private var handleDownX = 0f
+    private var handleDownY = 0f
+    private var handleDragging = false
+    private val handleSlop = ViewConfiguration.get(service).scaledTouchSlop.toFloat()
 
     private val params =
         WindowManager
@@ -220,6 +267,8 @@ class OverlayManager(
             hideChrome()
             onRecordingCancel()
         }
+
+        handle.onTouch = { event -> handleStripTouch(event) }
     }
 
     fun attach() {
@@ -237,17 +286,27 @@ class OverlayManager(
             )
 
             attached = true
+            if (edgeHandle) {
+                button.hideAnimated()
+                applyHandleMode()
+            }
         } catch (_: Exception) {
             attached = false
         }
     }
 
     fun setButtonVisible(visible: Boolean) {
+        wanted = visible
         if (!attached && visible) {
             attach()
         }
 
         if (!attached) {
+            return
+        }
+
+        if (edgeHandle) {
+            applyHandleMode()
             return
         }
 
@@ -259,11 +318,30 @@ class OverlayManager(
         }
     }
 
-    /** How dense the glass of the button is (the settings slider). */
+    /** How solid the pre-glass button is (the settings slider). */
     fun setGlassOpacity(value: Float) {
-        if (Glass.opacity == value) return
-        Glass.opacity = value
+        button.opacity = value
         button.invalidate()
+    }
+
+    fun setStripLook(
+        widthDp: Float,
+        lengthDp: Float,
+        opacity: Float,
+        position: Float,
+        right: Boolean,
+    ) {
+        handle.stripWidthDp = widthDp
+        handle.stripLengthDp = lengthDp
+        handle.stripOpacity = opacity
+        stripY = position
+        stripRight = right
+        handleParams.width = handle.windowWidthPx
+        handleParams.height = handle.windowHeightPx
+        if (edgeHandle && attached) {
+            layoutHandle()
+            updateWindow(handle, handleParams)
+        }
     }
 
     /** Resizes the button (the settings slider); keeps its centre where it was and on screen. */
@@ -302,6 +380,7 @@ class OverlayManager(
     /** Half-transparent while the app is not ready (no model yet): a tap then leads to setup. */
     fun setAvailable(available: Boolean) {
         button.dimmed = !available
+        handle.dimmed = !available
     }
 
     /** Microphone level source for the pulse while recording. */
@@ -316,6 +395,7 @@ class OverlayManager(
             RecordingButton.State.IDLE,
         )
         setExpanded(false)
+        if (edgeHandle) applyHandleMode()
     }
 
     /**
@@ -350,6 +430,7 @@ class OverlayManager(
 
     /** Hints (strip and lock) only when the button itself started the recording. */
     fun setRecording(withHints: Boolean = true) {
+        if (edgeHandle) slideButtonOut()
         setExpanded(true)
         keepScreenOn(true)
         button.setState(
@@ -807,6 +888,7 @@ class OverlayManager(
         } catch (_: Exception) {
             // View may already have been removed.
         }
+        removeWindow(handle)
 
         attached = false
     }
@@ -1080,6 +1162,13 @@ class OverlayManager(
     fun onScreenChanged() {
         stopGlide()
         if (!attached) return
+        if (edgeHandle) {
+            laidOutFor = getScreenBounds()
+            layoutHandle()
+            updateWindow(handle, handleParams)
+            if (buttonOut) placeButtonAtHandle()
+            return
+        }
         val bounds = getScreenBounds()
         val before = laidOutFor
         var x = params.x
@@ -1104,6 +1193,131 @@ class OverlayManager(
                 showChrome()
             }
         }
+    }
+
+    private fun handleStripTouch(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                handleDownX = event.rawX
+                handleDownY = event.rawY
+                handleDragging = false
+                slideButtonOut()
+                return button.externalTouch(event)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.rawX - handleDownX
+                val dy = event.rawY - handleDownY
+                if (!stripLocked && !handleDragging && (abs(dx) > handleSlop || abs(dy) > handleSlop) && abs(dy) >= abs(dx)) {
+                    handleDragging = true
+                    button.reset()
+                }
+                if (handleDragging && !stripLocked) {
+                    val bounds = getScreenBounds()
+                    stripY = (event.rawY / bounds.height.toFloat()).coerceIn(0.08f, 0.92f)
+                    layoutHandle()
+                    updateWindow(handle, handleParams)
+                    placeButtonAtHandle()
+                    updateWindow(button, params)
+                    return true
+                }
+                if (!stripLocked && abs(dx) > handleSlop * 2 && ((stripRight && dx < 0) || (!stripRight && dx > 0))) {
+                    // Pulled toward the middle: leave the strip and keep the ordinary button.
+                    edgeHandle = false
+                    onDetachedFromEdge?.invoke()
+                    return true
+                }
+                return button.externalTouch(event)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (handleDragging) {
+                    handleDragging = false
+                    persistHandle()
+                    applyHandleMode()
+                    return true
+                }
+                val taken = button.externalTouch(event)
+                button.post { applyHandleMode() }
+                return taken
+            }
+        }
+        return true
+    }
+
+    var onDetachedFromEdge: (() -> Unit)? = null
+    var onHandleMoved: ((Float) -> Unit)? = null
+
+    private fun applyHandleMode() {
+        if (!edgeHandle || !attached) return
+        if (!wanted) {
+            hideChrome()
+            buttonOut = false
+            button.hideAnimated()
+            removeWindow(handle)
+            return
+        }
+        if (handle.parent == null) {
+            layoutHandle()
+            addWindow(handle, handleParams)
+        }
+        if (previewing || button.handsFree) {
+            slideButtonOut()
+        } else if (buttonOut && button.visibility == android.view.View.VISIBLE) {
+            val recording = button.contentDescription == service.getString(ru.gigapisar.R.string.button_recording) ||
+                button.contentDescription == service.getString(ru.gigapisar.R.string.button_processing)
+            if (!recording) {
+                buttonOut = false
+                button.hideAnimated()
+            }
+        }
+        handle.resting = !buttonOut
+    }
+
+    private fun slideButtonOut() {
+        if (!attached) return
+        placeButtonAtHandle()
+        updateWindow(button, params)
+        buttonOut = true
+        handle.resting = false
+        button.showAnimated()
+    }
+
+    private fun placeButtonAtHandle() {
+        val bounds = getScreenBounds()
+        val size = buttonSize
+        params.x = if (stripRight) (bounds.width - size).coerceAtLeast(0) else 0
+        params.y =
+            (handleParams.y + handleParams.height / 2 - size / 2)
+                .coerceIn(0, (bounds.height - size).coerceAtLeast(0))
+        syncTargets()
+        if (attached) updateWindow(button, params)
+    }
+
+    private fun layoutHandle() {
+        val bounds = getScreenBounds()
+        handle.onRight = stripRight
+        handleParams.width = handle.windowWidthPx
+        handleParams.height = handle.windowHeightPx
+        handleParams.x = if (stripRight) (bounds.width - handleParams.width).coerceAtLeast(0) else 0
+        val top = statusBarHeight()
+        handleParams.y =
+            ((bounds.height * stripY).roundToInt() - handleParams.height / 2)
+                .coerceIn(top, (bounds.height - handleParams.height - top).coerceAtLeast(top))
+    }
+
+    private fun loadHandlePosition() {
+        val preferences = service.getSharedPreferences(POSITION_PREFERENCES, Context.MODE_PRIVATE)
+        stripRight = preferences.getBoolean(HANDLE_RIGHT_KEY, true)
+        stripY = preferences.getFloat(HANDLE_Y_KEY, HANDLE_DEFAULT_Y).coerceIn(0.08f, 0.92f)
+    }
+
+    private fun persistHandle() {
+        service
+            .getSharedPreferences(POSITION_PREFERENCES, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(HANDLE_RIGHT_KEY, stripRight)
+            .putFloat(HANDLE_Y_KEY, stripY)
+            .apply()
+        onHandleMoved?.invoke(stripY)
     }
 
     private data class ScreenBounds(

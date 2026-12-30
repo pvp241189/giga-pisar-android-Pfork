@@ -63,6 +63,16 @@ fun MainScreen(activity: ComponentActivity) {
     var noFinalPeriod by remember { mutableStateOf(false) }
     var fabScale by remember { mutableStateOf(1f) }
     var fabOpacity by remember { mutableStateOf(SettingsRepository.FAB_OPACITY_DEFAULT) }
+    var fabEdgeHandle by remember { mutableStateOf(false) }
+    var stripLocked by remember { mutableStateOf(false) }
+    var stripWidth by remember { mutableStateOf(SettingsRepository.STRIP_WIDTH_DEFAULT) }
+    var stripLength by remember { mutableStateOf(SettingsRepository.STRIP_LENGTH_DEFAULT) }
+    var stripPosition by remember { mutableStateOf(SettingsRepository.STRIP_POSITION_DEFAULT) }
+    var stripOpacity by remember { mutableStateOf(SettingsRepository.STRIP_OPACITY_DEFAULT) }
+    var stripRight by remember { mutableStateOf(true) }
+    var pauseMedia by remember { mutableStateOf(true) }
+    var speechEngine by remember { mutableStateOf(ru.gigapisar.settings.SpeechEngineKind.GIGAAM) }
+    var tinyAsrInstalled by remember { mutableStateOf(ru.gigapisar.model.TinyAsrStore(context).isInstalled()) }
     var fabHidden by remember { mutableStateOf<Set<String>>(emptySet()) }
     var brain by remember { mutableStateOf(SettingsRepository.BrainSettings()) }
     var page by rememberSaveable { mutableStateOf(Page.MAIN) }
@@ -128,6 +138,15 @@ fun MainScreen(activity: ComponentActivity) {
     LaunchedEffect(Unit) {
         SettingsRepository.fabOpacity(context).collect { fabOpacity = it }
     }
+    LaunchedEffect(context) { SettingsRepository.fabEdgeHandle(context).collect { fabEdgeHandle = it } }
+    LaunchedEffect(context) { SettingsRepository.stripLocked(context).collect { stripLocked = it } }
+    LaunchedEffect(context) { SettingsRepository.stripWidth(context).collect { stripWidth = it } }
+    LaunchedEffect(context) { SettingsRepository.stripLength(context).collect { stripLength = it } }
+    LaunchedEffect(context) { SettingsRepository.stripPosition(context).collect { stripPosition = it } }
+    LaunchedEffect(context) { SettingsRepository.stripOpacity(context).collect { stripOpacity = it } }
+    LaunchedEffect(context) { SettingsRepository.stripRight(context).collect { stripRight = it } }
+    LaunchedEffect(context) { SettingsRepository.pauseMedia(context).collect { pauseMedia = it } }
+    LaunchedEffect(context) { SettingsRepository.speechEngine(context).collect { speechEngine = it } }
     LaunchedEffect(context) {
         SettingsRepository.fabHiddenApps(context).collect { fabHidden = it }
     }
@@ -140,6 +159,7 @@ fun MainScreen(activity: ComponentActivity) {
         accessibilityEnabled = isAccessibilityServiceEnabled(context)
         microphoneGranted = isMicrophonePermissionGranted(context)
         modelInstalled = ModelManager(context).isInstalled()
+        tinyAsrInstalled = ru.gigapisar.model.TinyAsrStore(context).isInstalled()
 
         onPauseOrDispose {}
     }
@@ -255,6 +275,31 @@ fun MainScreen(activity: ComponentActivity) {
                     onFabOpacity = { scope.launch { SettingsRepository.setFabOpacity(context, it) } },
                     fabGestures = fabGestures,
                     onFabGestures = { scope.launch { SettingsRepository.setFabGestures(context, it) } },
+                    fabEdgeHandle = fabEdgeHandle,
+                    onFabEdgeHandle = { scope.launch { SettingsRepository.setFabEdgeHandle(context, it) } },
+                    stripLocked = stripLocked,
+                    onStripLocked = { scope.launch { SettingsRepository.setStripLocked(context, it) } },
+                    stripWidth = stripWidth,
+                    onStripWidth = { scope.launch { SettingsRepository.setStripWidth(context, it) } },
+                    stripLength = stripLength,
+                    onStripLength = { scope.launch { SettingsRepository.setStripLength(context, it) } },
+                    stripPosition = stripPosition,
+                    onStripPosition = { scope.launch { SettingsRepository.setStripPosition(context, it) } },
+                    stripOpacity = stripOpacity,
+                    onStripOpacity = { scope.launch { SettingsRepository.setStripOpacity(context, it) } },
+                    stripRight = stripRight,
+                    onStripRight = { scope.launch { SettingsRepository.setStripRight(context, it) } },
+                    pauseMedia = pauseMedia,
+                    onPauseMedia = { scope.launch { SettingsRepository.setPauseMedia(context, it) } },
+                    speechEngine = speechEngine,
+                    onSpeechEngine = { scope.launch { SettingsRepository.setSpeechEngine(context, it) } },
+                    tinyAsrInstalled = tinyAsrInstalled,
+                    onDownloadTinyAsr = {
+                        scope.launch {
+                            runCatching { ru.gigapisar.model.TinyAsrStore(context).download { } }
+                            tinyAsrInstalled = ru.gigapisar.model.TinyAsrStore(context).isInstalled()
+                        }
+                    },
                     hiddenAppNames = hiddenAppNames,
                     onOpenHiddenApps = { page = Page.HIDDEN_APPS },
                     onRequestMicrophone = requestMicrophone,

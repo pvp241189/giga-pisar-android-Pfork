@@ -37,13 +37,13 @@ class SpeechProvider : ContentProvider() {
         return when (method) {
             "status" ->
                 Bundle().apply {
-                    putBoolean("ready", SharedSpeech.manager(context).isNewInstalled())
+                    putBoolean("ready", SharedSpeech.ready(context))
                     putInt("api", API)
                 }
             // The guest's user started speaking: load the model while they talk. Answers at once.
             "prepare" ->
                 Bundle().apply {
-                    val ready = SharedSpeech.manager(context).isNewInstalled()
+                    val ready = SharedSpeech.ready(context)
                     if (ready) SharedSpeech.prepareForGuest(context)
                     putBoolean("ready", ready)
                 }
@@ -75,7 +75,7 @@ class SpeechProvider : ContentProvider() {
             }
         if (pipe == null) return out.apply { putString("error", "no audio") }
         try {
-            if (!SharedSpeech.manager(context).isNewInstalled()) return out.apply { putString("error", "no model") }
+            if (!SharedSpeech.ready(context)) return out.apply { putString("error", "no model") }
             // Straight into samples: a long take must not sit in memory three times over.
             var pcm = ShortArray(AudioRecorder.SAMPLE_RATE * 30)
             var count = 0

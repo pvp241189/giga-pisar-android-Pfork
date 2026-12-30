@@ -74,10 +74,10 @@ internal fun FabOpacityRow(
     onOpacity: (Float) -> Unit,
 ) = FabSliderRow(
     title = R.string.fab_opacity,
-    low = R.string.fab_opacity_clear,
-    high = R.string.fab_opacity_dense,
+    low = R.string.fab_opacity_clear_btn,
+    high = R.string.fab_opacity_solid,
     current = opacity,
-    range = 0f..SettingsRepository.FAB_OPACITY_MAX,
+    range = SettingsRepository.FAB_OPACITY_MIN..SettingsRepository.FAB_OPACITY_MAX,
     preview = FabPreview.opacity,
     onSet = onOpacity,
 )
@@ -148,6 +148,17 @@ private fun FabSliderRow(
         }
     }
 }
+
+@Composable
+internal fun StripSliderRow(
+    title: Int,
+    low: Int,
+    high: Int,
+    current: Float,
+    range: ClosedFloatingPointRange<Float>,
+    preview: kotlinx.coroutines.flow.MutableStateFlow<Float?>,
+    onSet: (Float) -> Unit,
+) = FabSliderRow(title, low, high, current, range, preview, onSet)
 
 /** "Hide in apps": which apps, opening the list. */
 @Composable

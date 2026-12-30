@@ -1,0 +1,14 @@
+Пися Гигарь is a personal fork of Giga Pisar for Android.
+
+Giga Pisar for Android
+Copyright (c) 2026 moznoazachem
+Licensed under the MIT License. See LICENSE.
+
+TinyASR
+Copyright the TinyASR authors
+https://github.com/dkaraush/tinyasr
+Licensed under the Apache License, Version 2.0. See third_party/tinyasr/LICENSE.
+
+Silero VAD, used by TinyASR
+https://github.com/snakers4/silero-vad
+Licensed under the MIT License.
