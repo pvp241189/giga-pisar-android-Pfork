@@ -40,6 +40,7 @@ import kotlinx.coroutines.withContext
 import ru.gigapisar.MainActivity
 import ru.gigapisar.R
 import ru.gigapisar.audio.AudioRecorder
+import ru.gigapisar.audio.MediaPauser
 import ru.gigapisar.brain.Brain
 import ru.gigapisar.brain.BrainException
 import ru.gigapisar.brain.BrainProvider
@@ -59,7 +60,7 @@ import ru.gigapisar.settings.TakeEdit
 import ru.gigapisar.settings.UpperKey
 import ru.gigapisar.settings.SettingsRepository
 import ru.gigapisar.share.SharedSpeech
-import ru.gigapisar.speech.GigaAmOnnxRecognizer
+import ru.gigapisar.speech.SpeechEngine
 import ru.gigapisar.text.Dashes
 import ru.gigapisar.text.Hesitations
 import ru.gigapisar.text.SimpleSyntax
@@ -87,7 +88,12 @@ class GigaPisarAccessibilityService : AccessibilityService() {
         ModelManager
 
     private lateinit var recognizer:
-        GigaAmOnnxRecognizer
+        SpeechEngine
+
+    private lateinit var mediaPauser: MediaPauser
+    private var pauseMedia = true
+    private var edgeHandle = false
+    private var stripLocked = false
 
     private lateinit var inserter:
         TextInserter
@@ -204,6 +210,7 @@ class GigaPisarAccessibilityService : AccessibilityService() {
         // A minute after start: the phone has settled and has network by then.
         mainHandler.postDelayed(updateCheck, 60_000)
 
+        mediaPauser = MediaPauser(this)
         overlay =
             OverlayManager(
                 this,
@@ -220,6 +227,12 @@ class GigaPisarAccessibilityService : AccessibilityService() {
                     buzz()
                 },
             )
+        overlay.onDetachedFromEdge = {
+            serviceScope.launch { SettingsRepository.setFabEdgeHandle(this@GigaPisarAccessibilityService, false) }
+        }
+        overlay.onHandleMoved = { y ->
+            serviceScope.launch { SettingsRepository.setStripPosition(this@GigaPisarAccessibilityService, y) }
+        }
 
         serviceScope.launch {
             SettingsRepository
@@ -261,6 +274,52 @@ class GigaPisarAccessibilityService : AccessibilityService() {
                     fabOpacity = opacity
                     if (FabPreview.opacity.value == null) overlay.setGlassOpacity(opacity)
                 }
+        }
+
+        serviceScope.launch {
+            SettingsRepository.fabEdgeHandle(this@GigaPisarAccessibilityService).collectLatest { enabled ->
+                edgeHandle = enabled
+                overlay.edgeHandle = enabled
+                updateButtonVisibility()
+            }
+        }
+        serviceScope.launch {
+            SettingsRepository.stripLocked(this@GigaPisarAccessibilityService).collectLatest { locked ->
+                stripLocked = locked
+                overlay.stripLocked = locked
+            }
+        }
+        serviceScope.launch {
+            kotlinx.coroutines.flow.combine(
+                kotlinx.coroutines.flow.combine(
+                    SettingsRepository.stripWidth(this@GigaPisarAccessibilityService),
+                    FabPreview.stripWidth,
+                ) { saved, preview -> preview ?: saved },
+                kotlinx.coroutines.flow.combine(
+                    SettingsRepository.stripLength(this@GigaPisarAccessibilityService),
+                    FabPreview.stripLength,
+                ) { saved, preview -> preview ?: saved },
+                kotlinx.coroutines.flow.combine(
+                    SettingsRepository.stripOpacity(this@GigaPisarAccessibilityService),
+                    FabPreview.stripOpacity,
+                ) { saved, preview -> preview ?: saved },
+                kotlinx.coroutines.flow.combine(
+                    SettingsRepository.stripPosition(this@GigaPisarAccessibilityService),
+                    FabPreview.stripPosition,
+                ) { saved, preview -> preview ?: saved },
+                SettingsRepository.stripRight(this@GigaPisarAccessibilityService),
+            ) { width, length, opacity, position, right ->
+                overlay.setStripLook(width, length, opacity, position, right)
+            }.collectLatest { }
+        }
+        serviceScope.launch {
+            SettingsRepository.pauseMedia(this@GigaPisarAccessibilityService).collectLatest { pauseMedia = it }
+        }
+        serviceScope.launch {
+            SettingsRepository.speechEngine(this@GigaPisarAccessibilityService).collectLatest {
+                SharedSpeech.unload()
+                recognizer = SharedSpeech.recognizer(this@GigaPisarAccessibilityService)
+            }
         }
 
         serviceScope.launch {
@@ -740,7 +799,7 @@ class GigaPisarAccessibilityService : AccessibilityService() {
         val now = SystemClock.elapsedRealtime()
         if (now - modelCheckedAt > 3000) {
             modelCheckedAt = now
-            modelReady = modelManager.isInstalled()
+            modelReady = SharedSpeech.ready(this)
         }
         overlay.setAvailable(modelReady)
     }
@@ -893,7 +952,7 @@ class GigaPisarAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (!modelManager.isInstalled()) {
+        if (!SharedSpeech.ready(this)) {
             notifyUser(
                 ui().getString(
                     R.string.model_required,
@@ -917,6 +976,7 @@ class GigaPisarAccessibilityService : AccessibilityService() {
         }
 
         recording = true
+        mediaPauser.start(pauseMedia && (fromButton || fromFab))
         takeFromFab = fromFab
         watchForLeaving()
         overlay.setLevelSource { audioRecorder.level }
@@ -1004,6 +1064,7 @@ class GigaPisarAccessibilityService : AccessibilityService() {
         recording = false
         volumeKeyHandsFree = false
         audioRecorder.cancel()
+        mediaPauser.stop()
         overlay.setIdle()
         pill.hide()
         buzz()
@@ -1050,7 +1111,7 @@ class GigaPisarAccessibilityService : AccessibilityService() {
                         return@launch
                     }
 
-                    val heard = Dashes.removed(recognizer.transcribe(audio))
+                    val heard = Dashes.removed(SharedSpeech.transcribe(this@GigaPisarAccessibilityService, audio))
                     // "Э-э" and "м-м" go before anything else looks at the text.
                     val recognized = if (dropHesitations) Hesitations.removed(heard) else heard
                     // "Писарь, отмена" at the end: nothing goes in (#19 on macOS, the same on the phone).
@@ -1161,7 +1222,10 @@ class GigaPisarAccessibilityService : AccessibilityService() {
                         )
 
                         overlay.setIdle()
+                        mediaPauser.stop()
                     }
+                } finally {
+                    mediaPauser.stop()
                 }
             }
     }
@@ -1705,6 +1769,7 @@ class GigaPisarAccessibilityService : AccessibilityService() {
         cancelVolumeKeyGesture()
         recording = false
         audioRecorder.cancel()
+        if (::mediaPauser.isInitialized) mediaPauser.stop()
         overlay.setIdle()
         pill.hide()
     }
@@ -1717,6 +1782,7 @@ class GigaPisarAccessibilityService : AccessibilityService() {
         recording = false
 
         audioRecorder.cancel()
+        if (::mediaPauser.isInitialized) mediaPauser.stop()
 
         recordingJob?.cancel()
 

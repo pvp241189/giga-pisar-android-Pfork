@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import ru.gigapisar.brain.Brain
 
@@ -56,6 +57,11 @@ enum class UpperKey {
 enum class InsertionMode {
     CLIPBOARD,
     TEXT_FIELD,
+}
+
+enum class SpeechEngineKind {
+    GIGAAM,
+    TINYASR,
 }
 
 object SettingsRepository {
@@ -107,6 +113,16 @@ object SettingsRepository {
 
     private val fabGesturesKey =
         booleanPreferencesKey("fab_gestures")
+
+    private val speechEngineKey = stringPreferencesKey("speech_engine")
+    private val pauseMediaKey = booleanPreferencesKey("pause_media")
+    private val fabEdgeHandleKey = booleanPreferencesKey("fab_edge_handle")
+    private val stripLockedKey = booleanPreferencesKey("strip_locked")
+    private val stripWidthKey = floatPreferencesKey("strip_width")
+    private val stripLengthKey = floatPreferencesKey("strip_length")
+    private val stripPositionKey = floatPreferencesKey("strip_position")
+    private val stripOpacityKey = floatPreferencesKey("strip_opacity")
+    private val stripRightKey = booleanPreferencesKey("strip_right")
 
     private val dropHesitationsKey =
         booleanPreferencesKey("drop_hesitations")
@@ -238,18 +254,30 @@ object SettingsRepository {
     /** How dense the clear glass of the floating button and its choices is: 0 is clear. */
     fun fabOpacity(context: Context): Flow<Float> =
         context.settingsDataStore.data.map { preferences ->
-            (preferences[fabOpacityKey] ?: FAB_OPACITY_DEFAULT).coerceIn(0f, FAB_OPACITY_MAX)
+            (preferences[fabOpacityKey] ?: FAB_OPACITY_DEFAULT).coerceIn(FAB_OPACITY_MIN, FAB_OPACITY_MAX)
         }
 
     suspend fun setFabOpacity(
         context: Context,
         opacity: Float,
     ) {
-        context.settingsDataStore.edit { it[fabOpacityKey] = opacity.coerceIn(0f, FAB_OPACITY_MAX) }
+        context.settingsDataStore.edit { it[fabOpacityKey] = opacity.coerceIn(FAB_OPACITY_MIN, FAB_OPACITY_MAX) }
     }
 
-    const val FAB_OPACITY_DEFAULT = 0.1f
-    const val FAB_OPACITY_MAX = 0.85f
+    /** Pre-glass button: 1 is solid, lower values make it more transparent. */
+    const val FAB_OPACITY_DEFAULT = 0.92f
+    const val FAB_OPACITY_MAX = 1f
+    const val FAB_OPACITY_MIN = 0.25f
+
+    const val STRIP_WIDTH_MIN = 4f
+    const val STRIP_WIDTH_MAX = 16f
+    const val STRIP_WIDTH_DEFAULT = 5f
+    const val STRIP_LENGTH_MIN = 40f
+    const val STRIP_LENGTH_MAX = 160f
+    const val STRIP_LENGTH_DEFAULT = 60f
+    const val STRIP_POSITION_DEFAULT = 0.58f
+    const val STRIP_OPACITY_DEFAULT = 0.92f
+    const val STRIP_OPACITY_MIN = 0.25f
 
     suspend fun setInsertionMode(
         context: Context,
@@ -488,6 +516,120 @@ object SettingsRepository {
         context.settingsDataStore.edit { preferences ->
             preferences[vibrationEnabledKey] = enabled
         }
+    }
+
+    fun speechEngine(context: Context): Flow<SpeechEngineKind> =
+        context.settingsDataStore.data.map { preferences ->
+            if (preferences[speechEngineKey] == SpeechEngineKind.TINYASR.name) {
+                SpeechEngineKind.TINYASR
+            } else {
+                SpeechEngineKind.GIGAAM
+            }
+        }
+
+    suspend fun speechEngineNow(context: Context): SpeechEngineKind = speechEngine(context).first()
+
+    suspend fun setSpeechEngine(
+        context: Context,
+        kind: SpeechEngineKind,
+    ) {
+        context.settingsDataStore.edit { it[speechEngineKey] = kind.name }
+    }
+
+    fun pauseMedia(context: Context): Flow<Boolean> =
+        context.settingsDataStore.data.map { preferences ->
+            preferences[pauseMediaKey] ?: true
+        }
+
+    suspend fun setPauseMedia(
+        context: Context,
+        enabled: Boolean,
+    ) {
+        context.settingsDataStore.edit { it[pauseMediaKey] = enabled }
+    }
+
+    fun fabEdgeHandle(context: Context): Flow<Boolean> =
+        context.settingsDataStore.data.map { preferences ->
+            preferences[fabEdgeHandleKey] ?: false
+        }
+
+    suspend fun setFabEdgeHandle(
+        context: Context,
+        enabled: Boolean,
+    ) {
+        context.settingsDataStore.edit { it[fabEdgeHandleKey] = enabled }
+    }
+
+    fun stripLocked(context: Context): Flow<Boolean> =
+        context.settingsDataStore.data.map { preferences ->
+            preferences[stripLockedKey] ?: false
+        }
+
+    suspend fun setStripLocked(
+        context: Context,
+        locked: Boolean,
+    ) {
+        context.settingsDataStore.edit { it[stripLockedKey] = locked }
+    }
+
+    fun stripWidth(context: Context): Flow<Float> =
+        context.settingsDataStore.data.map { preferences ->
+            (preferences[stripWidthKey] ?: STRIP_WIDTH_DEFAULT).coerceIn(STRIP_WIDTH_MIN, STRIP_WIDTH_MAX)
+        }
+
+    suspend fun setStripWidth(
+        context: Context,
+        width: Float,
+    ) {
+        context.settingsDataStore.edit { it[stripWidthKey] = width.coerceIn(STRIP_WIDTH_MIN, STRIP_WIDTH_MAX) }
+    }
+
+    fun stripLength(context: Context): Flow<Float> =
+        context.settingsDataStore.data.map { preferences ->
+            (preferences[stripLengthKey] ?: STRIP_LENGTH_DEFAULT).coerceIn(STRIP_LENGTH_MIN, STRIP_LENGTH_MAX)
+        }
+
+    suspend fun setStripLength(
+        context: Context,
+        length: Float,
+    ) {
+        context.settingsDataStore.edit { it[stripLengthKey] = length.coerceIn(STRIP_LENGTH_MIN, STRIP_LENGTH_MAX) }
+    }
+
+    fun stripPosition(context: Context): Flow<Float> =
+        context.settingsDataStore.data.map { preferences ->
+            (preferences[stripPositionKey] ?: STRIP_POSITION_DEFAULT).coerceIn(0.08f, 0.92f)
+        }
+
+    suspend fun setStripPosition(
+        context: Context,
+        position: Float,
+    ) {
+        context.settingsDataStore.edit { it[stripPositionKey] = position.coerceIn(0.08f, 0.92f) }
+    }
+
+    fun stripOpacity(context: Context): Flow<Float> =
+        context.settingsDataStore.data.map { preferences ->
+            (preferences[stripOpacityKey] ?: STRIP_OPACITY_DEFAULT).coerceIn(STRIP_OPACITY_MIN, 1f)
+        }
+
+    suspend fun setStripOpacity(
+        context: Context,
+        opacity: Float,
+    ) {
+        context.settingsDataStore.edit { it[stripOpacityKey] = opacity.coerceIn(STRIP_OPACITY_MIN, 1f) }
+    }
+
+    fun stripRight(context: Context): Flow<Boolean> =
+        context.settingsDataStore.data.map { preferences ->
+            preferences[stripRightKey] ?: true
+        }
+
+    suspend fun setStripRight(
+        context: Context,
+        right: Boolean,
+    ) {
+        context.settingsDataStore.edit { it[stripRightKey] = right }
     }
 
     /** Brain settings in one piece; the key itself lives in [ru.gigapisar.brain.KeyVault]. */

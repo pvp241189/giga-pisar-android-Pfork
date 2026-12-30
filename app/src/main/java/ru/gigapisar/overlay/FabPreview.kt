@@ -18,4 +18,9 @@ object FabPreview {
 
     /** The same for the density of the glass. */
     val opacity = MutableStateFlow<Float?>(null)
+
+    val stripWidth = MutableStateFlow<Float?>(null)
+    val stripLength = MutableStateFlow<Float?>(null)
+    val stripOpacity = MutableStateFlow<Float?>(null)
+    val stripPosition = MutableStateFlow<Float?>(null)
 }

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="app_name">Giga Pisar</string>
+    <string name="app_name">Пися Гигарь</string>
 
     <string name="accessibility_description">
         Shows a voice input button over text fields and starts recording when you hold the volume down key.
     </string>
 
-    <string name="clipboard_label">Giga Pisar</string>
+    <string name="clipboard_label">Пися Гигарь</string>
     <string name="mode_clipboard">To the clipboard</string>
     <string name="mode_text_field">Straight into the field</string>
     <string name="microphone">Microphone</string>

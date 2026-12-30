@@ -69,13 +69,22 @@ android {
     namespace = "ru.gigapisar"
     compileSdk = 36
     defaultConfig {
-        applicationId = "ru.gigapisar"
+        applicationId = "ru.pisyagigar"
         minSdk = 24
         targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersionName
-        // Phones only: x86 builds serve emulators and would double the APK size.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // Target phone is arm64; keep the APK to that ABI.
+        ndk { abiFilters += listOf("arm64-v8a") }
+        externalNativeBuild {
+            cmake {
+                arguments +=
+                    listOf(
+                        "-DTINYASR_LIB=${layout.buildDirectory.get().asFile}/tinyasr/arm64-v8a/libtinyasr.a",
+                        "-DTINYASR_INCLUDE=${rootProject.file("third_party/tinyasr/include")}",
+                    )
+            }
+        }
         // SHA-256 of the signing certificates of our other apps that may share speech recognition
         // (comma-separated). Apps signed with this app's own key are trusted without it.
         buildConfigField("String", "TRUSTED_CERTS", "\"${(signingProperty("GIGA_PISAR_TRUSTED_CERTS") ?: "").replace("\"", "")}\"")
@@ -98,7 +107,7 @@ android {
     productFlavors {
         create("github") {
             dimension = "store"
-            buildConfigField("boolean", "SELF_UPDATE", "true")
+            buildConfigField("boolean", "SELF_UPDATE", "false")
         }
         create("play") {
             dimension = "store"
@@ -131,6 +140,12 @@ android {
         buildConfig = true
         shaders = false
     }
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+        }
+    }
+    ndkVersion = "27.2.12479018"
 
     packaging {
         resources {
@@ -141,6 +156,39 @@ android {
 
 kotlin {
     jvmToolchain(17)
+}
+
+val tinyasrRoot = rootProject.file("third_party/tinyasr")
+val tinyasrLib = layout.buildDirectory.file("tinyasr/arm64-v8a/libtinyasr.a")
+
+tasks.register("buildTinyasrArm64") {
+    notCompatibleWithConfigurationCache("Runs cargo to build the TinyASR static library")
+    outputs.file(tinyasrLib)
+    doLast {
+        val sdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: "/opt/android-sdk"
+        val ndk = File(sdk, "ndk/27.2.12479018")
+        val bin = File(ndk, "toolchains/llvm/prebuilt/linux-x86_64/bin")
+        val clang = File(bin, "aarch64-linux-android24-clang")
+        val process =
+            ProcessBuilder("cargo", "build", "--release", "--features", "c-api", "--target", "aarch64-linux-android")
+                .directory(tinyasrRoot)
+                .inheritIO()
+                .apply {
+                    environment()["CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"] = clang.absolutePath
+                    environment()["CC_aarch64-linux-android"] = clang.absolutePath
+                    environment()["AR_aarch64-linux-android"] = File(bin, "llvm-ar").absolutePath
+                }.start()
+        check(process.waitFor() == 0) { "TinyASR Android build failed" }
+        val dest = tinyasrLib.get().asFile
+        dest.parentFile.mkdirs()
+        File(tinyasrRoot, "target/aarch64-linux-android/release/libtinyasr.a").copyTo(dest, overwrite = true)
+    }
+}
+
+tasks.configureEach {
+    if (name.contains("CMake") || name.contains("externalNative") || name == "preBuild") {
+        dependsOn("buildTinyasrArm64")
+    }
 }
 
 tasks.matching { it.name == "assembleGithubRelease" }.configureEach {
@@ -158,7 +206,7 @@ tasks.matching { it.name == "assembleGithubRelease" }.configureEach {
         val unsignedApk =
             apkDirectory.resolve("app-github-release-unsigned.apk")
         val namedApk =
-            apkDirectory.resolve("gigapisar-v$appVersionName-release.apk")
+            apkDirectory.resolve("pisya-gigar-v$appVersionName-release.apk")
         val sourceApk =
             when {
                 defaultApk.isFile -> defaultApk

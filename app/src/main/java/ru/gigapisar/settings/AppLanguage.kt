@@ -22,7 +22,7 @@ object AppLanguage {
     fun get(context: Context): String =
         context.applicationContext
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY, SYSTEM) ?: SYSTEM
+            .getString(KEY, RUSSIAN) ?: RUSSIAN
 
     fun set(
         context: Context,

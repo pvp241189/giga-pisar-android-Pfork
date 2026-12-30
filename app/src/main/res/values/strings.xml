@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="app_name">Гига Писарь</string>
+    <string name="app_name">Пися Гигарь</string>
 
     <string name="accessibility_description">
         Показывает кнопку голосового ввода над текстовыми полями и позволяет запускать запись удержанием кнопки уменьшения громкости.
     </string>
 
-    <string name="clipboard_label">Гига Писарь</string>
+    <string name="clipboard_label">Пися Гигарь</string>
     <string name="mode_clipboard">В буфер обмена</string>
     <string name="mode_text_field">Сразу в поле ввода</string>
     <string name="microphone">Микрофон</string>
@@ -45,10 +45,10 @@
     <string name="setup_mic_title">Разрешите микрофон</string>
     <string name="setup_mic_text">Писарь слушает только пока вы держите кнопку. Запись никуда не отправляется, текст распознаётся на телефоне.</string>
     <string name="setup_mic_button">Разрешить</string>
-    <string name="setup_access_title">Включите Гига Писаря в специальных возможностях</string>
-    <string name="setup_access_text">Так Писарь узнаёт, что вы зажали громкость вниз, и вставляет текст в поле ввода. В списке служб найдите «Гига Писарь» и включите.</string>
+    <string name="setup_access_title">Включите Писю Гигаря в специальных возможностях</string>
+    <string name="setup_access_text">Так приложение узнаёт, что вы зажали громкость вниз, и вставляет текст в поле ввода. В списке служб найдите «Пися Гигарь» и включите.</string>
     <string name="setup_access_button">Открыть настройки</string>
-    <string name="setup_access_hint">Если Android пишет «доступ запрещён»: Настройки → Приложения → Гига Писарь → ⋮ → Разрешить ограниченные настройки. Потом включите службу ещё раз.</string>
+    <string name="setup_access_hint">Если Android пишет «доступ запрещён»: Настройки → Приложения → Пися Гигарь → ⋮ → Разрешить ограниченные настройки. Потом включите службу ещё раз.</string>
     <string name="setup_oem_title">Телефон: %1$s</string>
     <string name="setup_oem_text_xiaomi">HyperOS не даёт приложению, установленному не из магазина, включить специальные возможности, пока не разрешены «ограниченные настройки». Откройте «Сведения о приложении» → три точки в углу → «Разрешить ограниченные настройки». Затем добавьте Писаря в автозапуск и выберите «Без ограничений» в экономии батареи. Без этого служба отключается после перезагрузки и кнопка громкости перестаёт работать.</string>
     <string name="setup_oem_text_huawei">EMUI снимает службу доступности с приложений не из магазина. Откройте «Сведения о приложении» → «Разрешить ограниченные настройки», затем в диспетчере запуска разрешите автозапуск и снимите ограничения батареи.</string>
@@ -153,7 +153,32 @@
     <string name="about_share">Рассказать другу</string>
     <string name="about_play">Писарь есть в Google Play</string>
     <string name="about_play_hint">Поставьте оттуда один раз, и обновления будут приходить сами</string>
-    <string name="share_text">Гига Писарь: диктовка на русском прямо на телефоне, без интернета. Скачать: %1$s</string>
+    <string name="share_text">Пися Гигарь: диктовка на русском прямо на телефоне, без интернета. Скачать: %1$s</string>
+    <string name="speech_engine">Модель распознавания</string>
+    <string name="speech_engine_gigaam">GigaAM v4</string>
+    <string name="speech_engine_gigaam_hint">Точнее, особенно английские слова. Стоит по умолчанию</string>
+    <string name="speech_engine_tinyasr">TinyASR</string>
+    <string name="speech_engine_tinyasr_hint">Меньше и быстрее. Если не заработает, распознает GigaAM</string>
+    <string name="tinyasr_download">Скачать TinyASR</string>
+    <string name="tinyasr_download_hint">Около 33 МБ. Нужна, только если выбрана TinyASR</string>
+    <string name="tinyasr_installed">TinyASR установлена</string>
+    <string name="pause_media">Пауза музыки при диктовке</string>
+    <string name="pause_media_hint">Пока держите кнопку или полоску, воспроизведение останавливается и потом продолжается</string>
+    <string name="fab_edge_handle">Прятать кнопку в край</string>
+    <string name="fab_edge_handle_hint">У края остаётся узкая полоска. Зажмите её и говорите</string>
+    <string name="strip_lock">Закрепить полоску</string>
+    <string name="strip_lock_hint">Полоску нельзя сдвинуть или оторвать от края. Удержание для диктовки работает</string>
+    <string name="strip_width">Ширина полоски</string>
+    <string name="strip_length">Длина полоски</string>
+    <string name="strip_position">Положение полоски</string>
+    <string name="strip_position_high">выше</string>
+    <string name="strip_position_low">ниже</string>
+    <string name="strip_opacity">Прозрачность полоски</string>
+    <string name="strip_side">Край полоски</string>
+    <string name="strip_side_right">Справа</string>
+    <string name="strip_side_left">Слева</string>
+    <string name="fab_opacity_solid">плотнее</string>
+    <string name="fab_opacity_clear_btn">прозрачнее</string>
 
     <string name="brain_key">Ключ сервиса</string>
     <string name="brain_switch">Мозг</string>
